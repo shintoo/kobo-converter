@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Kobo DRM Removal Tool
-Interactively decrypt Kobo kepub files and optionally convert for Kindle.
+Interactively decrypt Kobo kepub files to epubs, and optionally convert for Kindle.
 """
 
 import sys
