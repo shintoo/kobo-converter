@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kobo DRM Removal Guide</title>
+<style>
+  :root {
+    --bg: #fafafa;
+    --fg: #1a1a1a;
+    --muted: #666;
+    --accent: #2563eb;
+    --accent-light: #dbeafe;
+    --border: #e5e5e5;
+    --code-bg: #f0f0f0;
+    --success: #16a34a;
+    --warn: #ca8a04;
+    --card-bg: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111;
+      --fg: #e5e5e5;
+      --muted: #999;
+      --accent: #60a5fa;
+      --accent-light: #1e3a5f;
+      --border: #333;
+      --code-bg: #1e1e1e;
+      --card-bg: #1a1a1a;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--fg);
+    line-height: 1.7; max-width: 720px; margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+  h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
+  h1 + p { color: var(--muted); margin-bottom: 2rem; }
+  h2 {
+    font-size: 1.2rem; margin-top: 2.5rem; margin-bottom: 0.75rem;
+    padding-bottom: 0.25rem; border-bottom: 2px solid var(--border);
+  }
+  h3 { font-size: 1rem; margin-top: 1.5rem; margin-bottom: 0.5rem; }
+  p, li { margin-bottom: 0.5rem; }
+  ul, ol { padding-left: 1.5rem; margin-bottom: 1rem; }
+  code {
+    font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+    font-size: 0.875em; background: var(--code-bg);
+    padding: 0.15em 0.4em; border-radius: 4px;
+  }
+  pre {
+    background: var(--code-bg); padding: 1rem; border-radius: 8px;
+    overflow-x: auto; margin: 0.75rem 0 1rem; line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; font-size: 0.85em; }
+  .card {
+    background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 1rem 1.25rem; margin: 0.75rem 0;
+  }
+  .card h3 { margin-top: 0; }
+  .path { color: var(--accent); }
+  .note {
+    background: var(--accent-light); border-left: 3px solid var(--accent);
+    padding: 0.75rem 1rem; border-radius: 0 6px 6px 0; margin: 1rem 0;
+  }
+  .warn {
+    background: #fef3c7; border-left: 3px solid var(--warn);
+    padding: 0.75rem 1rem; border-radius: 0 6px 6px 0; margin: 1rem 0;
+  }
+  @media (prefers-color-scheme: dark) {
+    .warn { background: #422006; }
+  }
+  .step-num {
+    display: inline-block; width: 1.5rem; height: 1.5rem;
+    background: var(--accent); color: #fff; border-radius: 50%;
+    text-align: center; line-height: 1.5rem; font-size: 0.8rem;
+    font-weight: 600; margin-right: 0.5rem;
+  }
+  table { border-collapse: collapse; width: 100%; margin: 0.75rem 0; }
+  th, td {
+    text-align: left; padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  th { font-weight: 600; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.85rem; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<h1>Kobo DRM Removal Guide</h1>
+<p>Decrypt Kobo ebooks and optionally convert them for Kindle.</p>
+
+<h2>Overview</h2>
+<p>
+  <code>kobo_dedrm.py</code> removes DRM from Kobo kepub files using encryption keys
+  stored in your Kobo Desktop database. It produces a standard, DRM-free EPUB that works
+  in any reader. With the <code>--kindle</code> flag, it also converts to AZW3 format
+  for Kindle devices.
+</p>
+
+<h2>Prerequisites</h2>
+<ul>
+  <li><strong>Python 3.8+</strong> &mdash; the script auto-installs its only dependency (<code>pycryptodome</code>) into a local venv</li>
+  <li><strong>Kobo Desktop</strong> &mdash; installed on Windows or macOS, with the target book synced/downloaded</li>
+  <li><strong>Calibre</strong> (optional) &mdash; only needed for Kindle conversion. <a href="https://calibre-ebook.com/download">Download here</a>.</li>
+</ul>
+
+<h2><span class="step-num">1</span> Get Your Files</h2>
+<p>You need two files from your Kobo Desktop installation:</p>
+
+<h3>Kobo.sqlite (the database)</h3>
+<div class="card">
+  <table>
+    <tr><th>OS</th><th>Path</th></tr>
+    <tr>
+      <td>macOS</td>
+      <td><code class="path">~/Library/Application Support/Kobo/Kobo Desktop Edition/Kobo/Kobo.sqlite</code></td>
+    </tr>
+    <tr>
+      <td>Windows</td>
+      <td><code class="path">%LOCALAPPDATA%\Kobo\Kobo Desktop Edition\Kobo\Kobo.sqlite</code></td>
+    </tr>
+  </table>
+</div>
+<p>This database contains your account info and the per-page encryption keys for each book.</p>
+
+<h3>The kepub file (the encrypted book)</h3>
+<div class="card">
+  <table>
+    <tr><th>OS</th><th>Path</th></tr>
+    <tr>
+      <td>macOS</td>
+      <td><code class="path">~/Library/Application Support/Kobo/Kobo Desktop Edition/kepub/</code></td>
+    </tr>
+    <tr>
+      <td>Windows</td>
+      <td><code class="path">%LOCALAPPDATA%\Kobo\Kobo Desktop Edition\kepub\</code></td>
+    </tr>
+  </table>
+</div>
+<p>
+  The kepub file is named by its volume ID (a UUID like <code>de177c7f-84dc-4988-bbfd-c89d21d05314</code>).
+  The script will auto-detect it if you place it near the database or in the same directory as the script.
+</p>
+
+<div class="note">
+  <strong>Tip:</strong> If your Kobo Desktop is on a different computer, copy both the
+  <code>Kobo.sqlite</code> file and the kepub file to the machine where you'll run the script.
+  You'll also need the MAC addresses from that computer (see Step 2).
+</div>
+
+<h2><span class="step-num">2</span> Get MAC Addresses (if needed)</h2>
+<p>
+  Kobo DRM keys are derived from the MAC addresses of the computer where Kobo Desktop is installed.
+  If you're running the script <em>on the same machine</em>, they're detected automatically. If
+  you copied the files from another PC, you need the MAC addresses from that PC.
+</p>
+
+<h3>Windows</h3>
+<pre><code>ipconfig /all</code></pre>
+<p>Look for <strong>Physical Address</strong> lines. Copy all of them &mdash; the script will try each one.</p>
+
+<h3>macOS</h3>
+<pre><code>ifconfig | grep ether</code></pre>
+
+<h3>Linux</h3>
+<pre><code>ip link show</code></pre>
+
+<h2><span class="step-num">3</span> Run the Script</h2>
+
+<h3>Basic usage (interactive)</h3>
+<pre><code>python3 kobo_dedrm.py</code></pre>
+<p>The script will:</p>
+<ol>
+  <li>Auto-install dependencies (first run only)</li>
+  <li>Find your <code>Kobo.sqlite</code> (or ask for the path)</li>
+  <li>List your DRM-protected books and let you pick one</li>
+  <li>Find the kepub file (or ask for the path)</li>
+  <li>Detect MAC addresses and attempt decryption</li>
+  <li>If auto-detected MACs fail, prompt for manual entry</li>
+  <li>Save the DRM-free EPUB named after the book title</li>
+</ol>
+
+<h3>With Kindle conversion</h3>
+<pre><code>python3 kobo_dedrm.py --kindle</code></pre>
+<p>Same as above, plus converts the EPUB to AZW3 using Calibre's <code>ebook-convert</code>.</p>
+
+<h3>Non-interactive (all flags)</h3>
+<pre><code>python3 kobo_dedrm.py \
+  --db path/to/Kobo.sqlite \
+  --kepub path/to/volumeid \
+  --mac 48:E7:DA:C4:94:BB \
+  --mac 4A:E7:DA:C4:94:AB \
+  --kindle \
+  -o output.epub</code></pre>
+
+<h3>All options</h3>
+<div class="card">
+  <table>
+    <tr><th>Flag</th><th>Description</th></tr>
+    <tr><td><code>--db PATH</code></td><td>Path to Kobo.sqlite</td></tr>
+    <tr><td><code>--kepub PATH</code></td><td>Path to encrypted kepub file</td></tr>
+    <tr><td><code>--volume-id ID</code></td><td>Volume ID (skip book selection)</td></tr>
+    <tr><td><code>--mac ADDR</code></td><td>MAC address (repeatable)</td></tr>
+    <tr><td><code>--kindle</code></td><td>Convert to AZW3 after decryption</td></tr>
+    <tr><td><code>-o, --output PATH</code></td><td>Output EPUB path</td></tr>
+  </table>
+</div>
+
+<h2><span class="step-num">4</span> Load onto Kindle</h2>
+<ol>
+  <li>Connect your Kindle to your computer via USB</li>
+  <li>Copy the <code>.azw3</code> file to the <code>documents/</code> folder on the Kindle</li>
+  <li>Safely eject and disconnect</li>
+  <li>The book should appear in your Kindle library</li>
+</ol>
+
+<div class="note">
+  <strong>Note:</strong> If you only generated an EPUB (no <code>--kindle</code> flag), you can
+  convert it later with Calibre: <code>ebook-convert book.epub book.azw3</code>
+</div>
+
+<h2>Troubleshooting</h2>
+
+<div class="card">
+<h3>No books found in database</h3>
+<p>Make sure the book is synced/downloaded in Kobo Desktop. Open Kobo Desktop, find the book in your library, and click to download it. Then try again.</p>
+</div>
+
+<div class="card">
+<h3>Could not find a working decryption key</h3>
+<p>The DRM key is derived from the MAC addresses of the PC where Kobo Desktop registered the book.
+If you're running on a different machine, provide the MAC addresses from the original PC using
+<code>--mac</code> or enter them when prompted.</p>
+</div>
+
+<div class="card">
+<h3>Calibre ebook-convert not found</h3>
+<p>Install <a href="https://calibre-ebook.com/download">Calibre</a>. On macOS, if you installed
+Calibre as an app, the script checks <code>/Applications/calibre.app/</code> automatically. Otherwise,
+add it to your PATH or run <code>ebook-convert</code> manually.</p>
+</div>
+
+<div class="card">
+<h3>Kepub file not found</h3>
+<p>The encrypted book file is named by its volume ID (a UUID). Check the <code>kepub/</code> directory
+inside your Kobo Desktop data folder, or place it in the same directory as the script.</p>
+</div>
+
+<h2>How It Works</h2>
+<p>For the technically curious:</p>
+<ol>
+  <li>
+    <strong>Key derivation:</strong> Kobo generates a device ID by hashing a
+    secret salt + your network MAC address. This is combined with your Kobo user ID
+    and hashed again to produce a 128-bit AES <em>user key</em>. There are 4 known
+    salt values, so the script tries all combinations.
+  </li>
+  <li>
+    <strong>Two-layer AES-ECB:</strong> Each file in the EPUB has its own randomly-generated
+    <em>content key</em>, stored (encrypted) in the <code>content_keys</code> table of <code>Kobo.sqlite</code>.
+    The user key decrypts the content key; the content key decrypts the file. Both
+    layers use AES in ECB mode.
+  </li>
+  <li>
+    <strong>Validation:</strong> The script tests candidate keys by decrypting a JPEG
+    image and checking for the JPEG magic bytes (<code>FF D8 FF</code>). This confirms
+    the correct key without needing to decrypt the entire book.
+  </li>
+  <li>
+    <strong>Reassembly:</strong> The decrypted files are written back into a standard
+    ZIP/EPUB container, producing a DRM-free EPUB.
+  </li>
+</ol>
+
+<footer>
+  Built for personal use. Back up your purchases. Support authors.
+</footer>
+
+</body>
+</html>
