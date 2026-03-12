@@ -95,7 +95,7 @@
 
 <h2>Overview</h2>
 <p>
-  <code>kobo_dedrm.py</code> removes DRM from Kobo kepub files using encryption keys
+  <code>kobo_converter.py</code> removes DRM from Kobo kepub files using encryption keys
   stored in your Kobo Desktop database. It produces a standard, DRM-free EPUB that works
   in any reader. With the <code>--kindle</code> flag, it also converts to AZW3 format
   for Kindle devices.
@@ -172,7 +172,7 @@
 <h2><span class="step-num">3</span> Run the Script</h2>
 
 <h3>Basic usage (interactive)</h3>
-<pre><code>python3 kobo_dedrm.py</code></pre>
+<pre><code>python3 kobo_converter.py</code></pre>
 <p>The script will:</p>
 <ol>
   <li>Auto-install dependencies (first run only)</li>
@@ -185,11 +185,11 @@
 </ol>
 
 <h3>With Kindle conversion</h3>
-<pre><code>python3 kobo_dedrm.py --kindle</code></pre>
+<pre><code>python3 kobo_converter.py --kindle</code></pre>
 <p>Same as above, plus converts the EPUB to AZW3 using Calibre's <code>ebook-convert</code>.</p>
 
 <h3>Non-interactive (all flags)</h3>
-<pre><code>python3 kobo_dedrm.py \
+<pre><code>python3 kobo_converter.py \
   --db path/to/Kobo.sqlite \
   --kepub path/to/volumeid \
   --mac 48:E7:DA:C4:94:BB \
